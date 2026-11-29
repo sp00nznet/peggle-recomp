@@ -150,12 +150,12 @@ elseif ((Exec ($py + @('run_lift.py'))) -ne 0) { Fail "the lift failed (see abov
 
 # ---------------------------------------------------------------- build
 Step 6 "Building build\peggle.exe (10 to 30 minutes the first time)"
-$env:CMAKE_ARGS = "-DPCRECOMP=$Pcr"
+$env:CMAKE_ARGS = "-DPCRECOMP=$Pcr -DPCRECOMP_GEN_OPT=ON"
 if ((Exec @('cmd', '/d', '/c', "`"$Root\build.cmd`"")) -ne 0) { Fail "the build failed." }
 
 # ---------------------------------------------------------------- shortcut
 Step 7 "Done"
 $lnk = Join-Path $Root 'Peggle (recomp).cmd'
-Set-Content -Path $lnk -Encoding ASCII -Value @('@echo off', 'cd /d "%~dp0"', 'start "" build\peggle.exe --run --game game --exe work\Peggle.exe %*')
+Set-Content -Path $lnk -Encoding ASCII -Value @('@echo off', 'cd /d "%~dp0"', 'start "" build\peggle.exe --run --game game --exe work\Peggle.exe --saves saves %*')
 Say "  $lnk" 'Green'
 Pause-End

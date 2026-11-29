@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versions follow [SemVer](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- Peggle Deluxe (the Steam release) recompiled on pcrecomp's native32: `work/Peggle.exe`, the
+  game taken out of its PopCap DRM wrapper (pcrecomp #227), lifts with drive32 to 18,398
+  functions with 0 errors. The host answers the DRM client the way the Steam launcher does
+  for an owned copy.
+- It plays: the title, a new profile, Bjorn's introduction and Adventure 1-1, checked with
+  real mouse and keyboard input on a test VM. 100 frames a second with the C optimised.
+- The remaster (`--classic` leaves it out): pcrecomp's shared presenter (resizable window,
+  F11, F10, F12 scalings, F9 colour, `peggle.ini`); an Xbox controller (the left stick aims,
+  A shoots, the right stick is a pointer, Start is Esc); settings in a registry sandbox and
+  profiles in `saves\`, apart from the original's.
+- Test switches: `--headless`, `--shot`, `--record`, `--click`, `--key`, `--move`, `--close`,
+  `--stats`, `--watchdog`, `--native-trace-at`, `--args`.
+- `Setup.cmd` / `tools/setup.ps1` (finds the game in the Steam libraries, unwraps, catalogs,
+  lifts, builds, makes the shortcut), `setup.sh` (Windows only for now), `launcher/launcher.json`
+  and the installer workflow (run by hand while the repo is private).
+- `docs/survey.md` (the binary, the DRM, the bring-up) and `docs/3ds.md` (a 3DS port's needs).
+
+Needs pcrecomp with #226 (native32's DirectDraw for SexyApp) and #227 (`popcapdrm.py`).
