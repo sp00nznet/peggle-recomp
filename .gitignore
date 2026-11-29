@@ -12,3 +12,6 @@
 !/docs/screenshots/*.png
 /shots/
 __pycache__/
+/saves/
+/setup.log
+/Peggle (recomp).cmd

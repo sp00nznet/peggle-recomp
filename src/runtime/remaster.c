@@ -30,6 +30,7 @@
 #include <ddraw.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "present/present.h"
 #include "present/present_int.h"   /* present_fit: where the picture is in the window */
@@ -48,7 +49,14 @@ present_hooks present_title = {
 
 static void pad_frame(void);
 
-static int take(void* surface, int version) {
+/* What the window would show: SexyApp blits only the rectangles that changed,
+ * and the rest of its back buffer can hold anything (the loading screen's
+ * leftovers), so each blit's rectangle is copied into a mirror of the window
+ * and the mirror is what is shown. */
+static uint8_t* g_mirror;
+static int g_mw, g_mh, g_mbpp;
+
+static int take(void* surface, int version, const void* src_rect) {
     if (!g_remaster) return 0;
     HWND w = peggle_window();
     IDirectDrawSurface7* s7 = NULL;
@@ -63,10 +71,24 @@ static int take(void* surface, int version) {
     if (SUCCEEDED(IDirectDrawSurface7_Lock(s7, NULL, &d, DDLOCK_WAIT | DDLOCK_READONLY, NULL))) {
         int bpp = d.ddpfPixelFormat.dwRGBBitCount;
         if (bpp == 16 || bpp == 32) {
-            present_frame f = { d.lpSurface, (int)d.dwWidth, (int)d.dwHeight, bpp, (int)d.lPitch, NULL, 4, 3 };
-            g_frame = f;
-            shown = present_show(w, &f);
-            g_frame.px = NULL;   /* only its size and shape are kept */
+            int mw = (int)d.dwWidth, mh = (int)d.dwHeight, bytes = bpp / 8;
+            RECT r = { 0, 0, mw, mh };
+            if (!g_mirror || mw != g_mw || mh != g_mh || bpp != g_mbpp) {   /* new: all of it */
+                free(g_mirror);
+                g_mirror = (uint8_t*)malloc((size_t)mw * mh * bytes);
+                g_mw = mw, g_mh = mh, g_mbpp = bpp;
+            } else if (src_rect) {
+                IntersectRect(&r, &r, (const RECT*)src_rect);
+            }
+            for (int y = r.top; g_mirror && y < r.bottom; y++)
+                memcpy(g_mirror + ((size_t)y * mw + r.left) * bytes,
+                       (const uint8_t*)d.lpSurface + (size_t)y * d.lPitch + (size_t)r.left * bytes,
+                       (size_t)(r.right - r.left) * bytes);
+            if (g_mirror) {
+                present_frame f = { g_mirror, mw, mh, bpp, mw * bytes, NULL, 4, 3 };
+                g_frame = f;
+                shown = present_show(w, &f);
+            }
         }
         IDirectDrawSurface7_Unlock(s7, NULL);
     }

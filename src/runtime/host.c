@@ -66,7 +66,42 @@ static void shim_ExitProcess(void) {
     ExitProcess(ARG(0));
 }
 
+/* Where the profiles go: a folder that cannot be made is said, not silent. */
+static void shim_CreateDirectoryA(void) {
+    const char* p = (const char*)(uintptr_t)ARG(0);
+    g_eax = CreateDirectoryA(p, (LPSECURITY_ATTRIBUTES)(uintptr_t)ARG(1));
+    DWORD e = GetLastError();
+    if (!g_eax && e != ERROR_ALREADY_EXISTS) fprintf(stderr, "[host] CreateDirectoryA(\"%s\") failed: %lu\n", p ? p : "", e);
+    SetLastError(e);
+    g_esp += 4 + 2 * 4;
+}
+
+/* The profiles and high scores: SexyApp keeps them under the common AppData
+ * folder, <it>\Steam\Peggle\userdata (the RegistryKey). The host answers that
+ * folder with saves\ beside the program, so the recompiled game's profiles
+ * are its own, as its settings are (registry_first), and the original's in
+ * C:\ProgramData\Steam\Peggle are never touched. (Asked of the real shell32
+ * inside native32's registry sandbox, it fails with 0x80070002 and the game
+ * builds its paths from an unfilled buffer.) */
+static char g_saves[MAX_PATH];
+static void shim_SHGetFolderPathA(void) {
+    typedef HRESULT (WINAPI *f_t)(HWND, int, HANDLE, DWORD, LPSTR);
+    static f_t real;
+    char* out = (char*)(uintptr_t)ARG(4);
+    if ((ARG(1) & 0xFF) == 0x23 && out) {   /* CSIDL_COMMON_APPDATA */
+        CreateDirectoryA(g_saves, NULL);
+        lstrcpynA(out, g_saves, MAX_PATH);
+        g_eax = S_OK;
+    } else {
+        if (!real) real = (f_t)GetProcAddress(LoadLibraryA("shell32.dll"), "SHGetFolderPathA");
+        g_eax = (uint32_t)real((HWND)(uintptr_t)ARG(0), (int)ARG(1), (HANDLE)(uintptr_t)ARG(2), ARG(3), out);
+    }
+    g_esp += 4 + 5 * 4;
+}
+
 static native32_shim_t g_shims[] = {
+    { "SHGetFolderPathA", shim_SHGetFolderPathA },
+    { "CreateDirectoryA", shim_CreateDirectoryA },
     { "MessageBoxA", shim_MessageBoxA },
     { "OutputDebugStringA", shim_OutputDebugStringA },
     { "ExitProcess", shim_ExitProcess },
@@ -107,6 +142,15 @@ static LONG CALLBACK crash(EXCEPTION_POINTERS* ep) {
     recomp_trace_flush();
     TerminateProcess(GetCurrentProcess(), 3);
     return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static DWORD g_close_s;   /* --close S: the window closed then, as its close box would */
+static DWORD WINAPI close_later(LPVOID unused) {
+    (void)unused;
+    Sleep(g_close_s * 1000);
+    printf("[close] WM_CLOSE to the game's window\n");
+    PostMessageA(peggle_window(), WM_CLOSE, 0, 0);
+    return 0;
 }
 
 static DWORD g_trace_at;   /* --native-trace-at S: the trace from then on */
@@ -408,6 +452,8 @@ static int host_main(int argc, char** argv) {
         else if (!strcmp(argv[i], "--record") && i + 1 < argc) GetFullPathNameA(argv[++i], MAX_PATH, g_record, NULL);
         else if (!strcmp(argv[i], "--native-trace")) native32_trace_native = 1;
         else if (!strcmp(argv[i], "--stats")) g_stats = 1;
+        else if (!strcmp(argv[i], "--close") && i + 1 < argc) g_close_s = strtoul(argv[++i], NULL, 0);
+        else if (!strcmp(argv[i], "--saves") && i + 1 < argc) GetFullPathNameA(argv[++i], MAX_PATH, g_saves, NULL);
         else if (!strcmp(argv[i], "--native-trace-at") && i + 1 < argc) g_trace_at = strtoul(argv[++i], NULL, 0);
         else if (!strcmp(argv[i], "--callbacks")) native32_trace_callbacks = 1;
         else if (!strcmp(argv[i], "--classic")) ;
@@ -417,6 +463,7 @@ static int host_main(int argc, char** argv) {
             printf("usage: peggle [--run] [--game DIR] [--exe FILE] [--classic] [--sound] [--no-pad]\n"
                    "              [--fullscreen|--windowed] [--scale sharp|smooth|crt|nearest|integer]\n"
                    "              [--headless] [--watchdog S] [--stats] [--shot S FILE.bmp] [--record FILE.mp4]\n"
+                   "              [--close S] [--saves DIR (default: saves beside the program)]\n"
                    "              [--key VK@S] [--click X,Y@S] [--click X,Y,X2,Y2@S] [--move X,Y@S]\n"
                    "              [--args \"<the game's switches>\"] [--native-trace] [--native-trace-at S] [--callbacks]\n"
                    "  --game: the installed game (main.pak, bass.dll); --exe: the game out of its\n"
@@ -430,6 +477,11 @@ static int host_main(int argc, char** argv) {
     GetFullPathNameA(exe, MAX_PATH, exe_full, &base);
     if (!base || _stricmp(base, "Peggle.exe")) { fprintf(stderr, "--exe must name a Peggle.exe\n"); return 1; }
     lstrcpynA(g_work_dir, exe_full, (int)(base - exe_full));
+    if (!g_saves[0]) {   /* saves\ beside the program */
+        char* slash;
+        GetModuleFileNameA(NULL, g_saves, MAX_PATH);
+        if ((slash = strrchr(g_saves, '\\')) != NULL) strcpy(slash + 1, "saves");
+    }
     native32_hold_image(exe_full, EXE_BASE);
 
     native32_init();
@@ -470,6 +522,7 @@ static int host_main(int argc, char** argv) {
     if (g_watchdog_s) CloseHandle(CreateThread(NULL, 0, watchdog, NULL, 0, NULL));
     if (g_shots) CloseHandle(CreateThread(NULL, 0, shot_thread, NULL, 0, NULL));
     if (g_stats) CloseHandle(CreateThread(NULL, 0, stats_thread, NULL, 0, NULL));
+    if (g_close_s) CloseHandle(CreateThread(NULL, 0, close_later, NULL, 0, NULL));
     if (g_trace_at) CloseHandle(CreateThread(NULL, 0, trace_later, NULL, 0, NULL));
     if (g_ninput) CloseHandle(CreateThread(NULL, 0, input_thread, NULL, 0, NULL));
     if (!native32_attach_imports(EXE_BASE)) return 1;
