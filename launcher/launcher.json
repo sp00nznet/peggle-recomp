@@ -1,0 +1,19 @@
+{
+  "title": "Peggle Deluxe",
+  "repo": "sp00nznet/peggle-recomp",
+  "accent": "#f07a12",
+  "note": {
+    "windows": "Needs your own Peggle Deluxe from Steam (app 3480), found in your Steam libraries by itself, or choose its folder. Setup takes the game out of its PopCap DRM wrapper on your machine; nothing is downloaded or shared. The first build takes 10 to 30 minutes and about 2 GB. Python (with pefile and capstone), Git and the Visual Studio Build Tools (about 3 GB) are installed if they are missing.",
+    "default": "Windows only for now: the host runs on pcrecomp's native32, which needs Windows' DirectDraw and Direct3D."
+  },
+  "game": {
+    "name": "Peggle Deluxe",
+    "files": ["Peggle.exe|main.pak"]
+  },
+  "sources": [{ "repo": "sp00nznet/pcrecomp", "ref": "main", "dir": "pcrecomp" }],
+  "setup": {
+    "windows": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tools\\setup.ps1", "-Yes", "-Game", "{game}"],
+    "default": ["sh", "setup.sh"]
+  },
+  "play": "Peggle (recomp).cmd"
+}

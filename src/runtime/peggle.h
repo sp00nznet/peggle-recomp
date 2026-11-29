@@ -16,3 +16,10 @@ HWND peggle_window(void);        /* the game's window (class MainWindow), or NUL
 
 /* launcher.c */
 int launcher_start(void);        /* 1 once its window is up */
+
+/* remaster.c: the presenter's window, the pad (--classic: none of it) */
+extern int g_remaster;
+extern int g_pad_on;
+extern native32_shim_t g_remaster_shims[];
+extern int g_remaster_nshims;
+void remaster_start(void);   /* after native32_init */

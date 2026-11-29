@@ -24,6 +24,7 @@
 #define COBJMACROS
 #include <windows.h>
 #include <ddraw.h>
+#include <psapi.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,6 +33,7 @@
 #include "native32.h"
 #include "recomp_trace.h"
 #include "peggle.h"
+#include "present/present.h"
 
 #define EXE_BASE 0x00400000u
 
@@ -113,6 +115,20 @@ static DWORD WINAPI trace_later(LPVOID unused) {
     Sleep(g_trace_at * 1000);
     native32_trace_native = 1;
     return 0;
+}
+
+static int g_stats;   /* --stats: frames a second, every 5 s */
+static DWORD WINAPI stats_thread(LPVOID unused) {
+    (void)unused;
+    for (LONG last = 0;; ) {
+        Sleep(5000);
+        LONG now = g_frames;
+        PROCESS_MEMORY_COUNTERS_EX m = { sizeof m };
+        GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&m, sizeof m);
+        printf("[stats] %.1f frames/s, private %u MB, working set %u MB (peak %u)\n", (now - last) / 5.0,
+               (unsigned)(m.PrivateUsage >> 20), (unsigned)(m.WorkingSetSize >> 20), (unsigned)(m.PeakWorkingSetSize >> 20));
+        last = now;
+    }
 }
 
 static DWORD WINAPI watchdog(LPVOID unused) {
@@ -297,8 +313,7 @@ static DWORD WINAPI input_thread(LPVOID unused) {
         if (g_input[i].vk) {
             UINT sc = MapVirtualKeyA(g_input[i].vk, 0);
             LPARAM lp = 1 | ((LPARAM)sc << 16);
-            PostMessageA(w, WM_KEYDOWN, g_input[i].vk, lp);
-            if (g_input[i].vk >= 0x20 && g_input[i].vk < 0x7F) PostMessageA(w, WM_CHAR, g_input[i].vk | 0x20, lp);
+            PostMessageA(w, WM_KEYDOWN, g_input[i].vk, lp);   /* its TranslateMessage makes the WM_CHAR */
             Sleep(120);
             PostMessageA(w, WM_KEYUP, g_input[i].vk, lp | 0xC0000000);
             printf("[key] 0x%02X at %lu ms\n", g_input[i].vk, GetTickCount() - t0);
@@ -362,7 +377,11 @@ static int host_main(int argc, char** argv) {
     setvbuf(stderr, NULL, _IONBF, 0);
     setvbuf(stdout, NULL, _IONBF, 0);
     for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "--classic")) g_remaster = 0;
+    if (g_remaster) present_load_settings();   /* peggle.ini; the command line wins */
+    for (int i = 1; i < argc; i++)
         if (!strcmp(argv[i], "--sound")) sound = 1;
+    if (g_remaster && g_present.muted) sound = 0;   /* the F10 menu's Mute */
     /* Muted unless --sound: native32_init mutes the process's audio session
      * when PCRECOMP_MUTE=1. Set before the relaunches, which inherit it. */
     if (!sound) SetEnvironmentVariableA("PCRECOMP_MUTE", "1");
@@ -388,15 +407,20 @@ static int host_main(int argc, char** argv) {
         else if (!strcmp(argv[i], "--move") && i + 1 < argc) { if (!add_input(argv[++i], 2)) return 1; }
         else if (!strcmp(argv[i], "--record") && i + 1 < argc) GetFullPathNameA(argv[++i], MAX_PATH, g_record, NULL);
         else if (!strcmp(argv[i], "--native-trace")) native32_trace_native = 1;
+        else if (!strcmp(argv[i], "--stats")) g_stats = 1;
         else if (!strcmp(argv[i], "--native-trace-at") && i + 1 < argc) g_trace_at = strtoul(argv[++i], NULL, 0);
         else if (!strcmp(argv[i], "--callbacks")) native32_trace_callbacks = 1;
+        else if (!strcmp(argv[i], "--classic")) ;
+        else if (!strcmp(argv[i], "--no-pad")) g_pad_on = 0;
+        else if (g_remaster && present_arg(argc, argv, &i)) ;   /* --fullscreen, --windowed, --scale ... */
         else {
-            printf("usage: peggle [--run] [--headless] [--sound] [--game DIR] [--exe FILE] [--watchdog S]\n"
-                   "              [--shot S FILE.bmp] [--record FILE.mp4]\n"
+            printf("usage: peggle [--run] [--game DIR] [--exe FILE] [--classic] [--sound] [--no-pad]\n"
+                   "              [--fullscreen|--windowed] [--scale sharp|smooth|crt|nearest|integer]\n"
+                   "              [--headless] [--watchdog S] [--stats] [--shot S FILE.bmp] [--record FILE.mp4]\n"
                    "              [--key VK@S] [--click X,Y@S] [--click X,Y,X2,Y2@S] [--move X,Y@S]\n"
-                   "              [--native-trace] [--callbacks]\n"
+                   "              [--args \"<the game's switches>\"] [--native-trace] [--native-trace-at S] [--callbacks]\n"
                    "  --game: the installed game (main.pak, bass.dll); --exe: the game out of its\n"
-                   "  wrapper (setup writes work\\Peggle.exe)\n");
+                   "  wrapper (setup writes work\\Peggle.exe). Settings: peggle.ini beside the program.\n");
             recomp_trace_help();
             return argv[i][1] == 'h' || argv[i][2] == 'h' ? 0 : 1;
         }
@@ -426,7 +450,12 @@ static int host_main(int argc, char** argv) {
         fprintf(stderr, "cannot map %s at 0x%08X\n", exe_full, EXE_BASE);
         return 1;
     }
-    int missing = native32_modules_bind(g_shims, (int)(sizeof g_shims / sizeof g_shims[0]));
+    /* The host's shims, and the remaster's window calls unless --classic. */
+    native32_shim_t shims[32];
+    int nshims = 0;
+    for (int i = 0; i < (int)(sizeof g_shims / sizeof g_shims[0]); i++) shims[nshims++] = g_shims[i];
+    for (int i = 0; g_remaster && i < g_remaster_nshims; i++) shims[nshims++] = g_remaster_shims[i];
+    int missing = native32_modules_bind(shims, nshims);
     if (missing) fprintf(stderr, "warning: %d imports unresolved\n", missing);
     IMAGE_NT_HEADERS32* nt = (IMAGE_NT_HEADERS32*)(uintptr_t)(EXE_BASE + MEM32(EXE_BASE + 0x3C));
     uint32_t entry = EXE_BASE + nt->OptionalHeader.AddressOfEntryPoint;
@@ -436,9 +465,11 @@ static int host_main(int argc, char** argv) {
     }
     if (!SetCurrentDirectoryA(g_game_dir)) { fprintf(stderr, "cannot enter %s\n", g_game_dir); return 1; }
     native32_on_present(on_present);
+    remaster_start();
     if (!launcher_start()) { fprintf(stderr, "cannot start the launcher's stand-in\n"); return 1; }
     if (g_watchdog_s) CloseHandle(CreateThread(NULL, 0, watchdog, NULL, 0, NULL));
     if (g_shots) CloseHandle(CreateThread(NULL, 0, shot_thread, NULL, 0, NULL));
+    if (g_stats) CloseHandle(CreateThread(NULL, 0, stats_thread, NULL, 0, NULL));
     if (g_trace_at) CloseHandle(CreateThread(NULL, 0, trace_later, NULL, 0, NULL));
     if (g_ninput) CloseHandle(CreateThread(NULL, 0, input_thread, NULL, 0, NULL));
     if (!native32_attach_imports(EXE_BASE)) return 1;

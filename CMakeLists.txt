@@ -23,7 +23,7 @@ endif()
 
 set(PCRECOMP "${CMAKE_SOURCE_DIR}/../pcrecomp" CACHE PATH "pcrecomp checkout")
 include(${PCRECOMP}/cmake/pcrecomp_gen.cmake)
-file(STRINGS ${PCRECOMP}/runtime/native32/native32.h HAS_SHIM_VA REGEX "native32_shim_va")
+file(STRINGS ${PCRECOMP}/runtime/native32/native32.h HAS_SHIM_VA REGEX "native32_on_present_take")
 if(NOT HAS_SHIM_VA)
   message(FATAL_ERROR "pcrecomp at ${PCRECOMP} is older than this game needs (native32_shim_va: "
                       "GetProcAddress answered with native32's DirectDraw): git -C ${PCRECOMP} pull")
@@ -32,6 +32,7 @@ endif()
 add_executable(peggle
   src/runtime/host.c
   src/runtime/launcher.c
+  src/runtime/remaster.c
   ${PCRECOMP}/runtime/native32/native32.c
   ${PCRECOMP}/runtime/native32/modules32.c
   ${PCRECOMP}/runtime/native32/regbox32.c
@@ -51,8 +52,14 @@ target_compile_definitions(peggle PRIVATE RECOMP_RETADDR=0u _CRT_SECURE_NO_WARNI
 target_link_options(peggle PRIVATE /BASE:0x60000000 /FIXED:NO /DYNAMICBASE:NO
                                    /NXCOMPAT /LARGEADDRESSAWARE /STACK:0x40000
                                    /MANIFESTUAC:NO)
-set_source_files_properties(src/runtime/host.c src/runtime/launcher.c PROPERTIES COMPILE_OPTIONS "/W3")
-target_link_libraries(peggle PRIVATE user32 gdi32 kernel32 advapi32 winmm ole32 uuid dxguid)
+set_source_files_properties(src/runtime/host.c src/runtime/launcher.c src/runtime/remaster.c PROPERTIES COMPILE_OPTIONS "/W3")
+target_link_libraries(peggle PRIVATE user32 gdi32 kernel32 advapi32 winmm ole32 uuid dxguid psapi)
+
+# pcrecomp's shared presenter (docs/PRESENT.md): the window, F10, F11, the
+# scalings, the ini and the pad. The game's frames reach it through
+# native32_on_present_take (remaster.c).
+include(${PCRECOMP}/cmake/pcrecomp_present.cmake)
+pcrecomp_present(peggle)
 
 option(PEGGLE_TRACE "record a ring buffer of lifted function entries" OFF)
 if(PEGGLE_TRACE)
