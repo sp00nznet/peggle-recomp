@@ -24,4 +24,7 @@ versions follow [SemVer](https://semver.org/).
   and the installer workflow (run by hand while the repo is private).
 - `docs/survey.md` (the binary, the DRM, the bring-up) and `docs/3ds.md` (a 3DS port's needs).
 
-Needs pcrecomp with #226 (native32's DirectDraw for SexyApp) and #227 (`popcapdrm.py`).
+- `--shot` and `--record` show the window's picture (the dirty rectangles mirrored), in `--classic` too.
+
+Needs pcrecomp with #226 (native32's DirectDraw for SexyApp), #227 (`popcapdrm.py`) and #229
+(`-fwrapv` for the optimised generated C: without it clang posterizes the alpha blends).

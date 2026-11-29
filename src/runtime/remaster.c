@@ -57,7 +57,6 @@ static uint8_t* g_mirror;
 static int g_mw, g_mh, g_mbpp;
 
 static int take(void* surface, int version, const void* src_rect) {
-    if (!g_remaster) return 0;
     HWND w = peggle_window();
     IDirectDrawSurface7* s7 = NULL;
     if (!w) return 0;
@@ -87,7 +86,8 @@ static int take(void* surface, int version, const void* src_rect) {
             if (g_mirror) {
                 present_frame f = { g_mirror, mw, mh, bpp, mw * bytes, NULL, 4, 3 };
                 g_frame = f;
-                shown = present_show(w, &f);
+                peggle_frame(g_mirror, mw, mh, bpp);   /* --shot, --record (host.c) */
+                if (g_remaster) shown = present_show(w, &f);
             }
         }
         IDirectDrawSurface7_Unlock(s7, NULL);
@@ -213,8 +213,8 @@ static void pad_frame(void) {
 /* ---- start --------------------------------------------------------------- */
 
 void remaster_start(void) {
+    native32_on_present_take(take);   /* the mirror, in --classic too (for --shot) */
     if (!g_remaster) return;
     g_pad_on = present_ini_int("display", "pad", 1) != 0;
     present_dpi_aware();   /* the window's real pixels: the picture is drawn at them */
-    native32_on_present_take(take);
 }

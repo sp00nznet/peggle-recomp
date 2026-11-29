@@ -221,42 +221,29 @@ static void write_bmp(const char* file, int w, int h, const uint8_t* bgrx) {
     free(row);
 }
 
-/* The surface's pixels as 32-bit BGRX, top-down; *w x *h. NULL if it won't lock. */
-static uint8_t* grab(IDirectDrawSurface7* s, int* w, int* h) {
-    DDSURFACEDESC2 d;
-    memset(&d, 0, sizeof d);
-    d.dwSize = sizeof d;
-    if (FAILED(IDirectDrawSurface7_Lock(s, NULL, &d, DDLOCK_WAIT | DDLOCK_READONLY, NULL))) return NULL;
-    int bpp = d.ddpfPixelFormat.dwRGBBitCount;
-    uint8_t* out = (bpp == 16 || bpp == 32) ? (uint8_t*)malloc((size_t)d.dwWidth * d.dwHeight * 4) : NULL;
-    for (DWORD y = 0; out && y < d.dwHeight; y++) {
-        const uint8_t* src = (const uint8_t*)d.lpSurface + (size_t)y * d.lPitch;
-        uint32_t* dst = (uint32_t*)out + (size_t)y * d.dwWidth;
-        if (bpp == 32) memcpy(dst, src, d.dwWidth * 4);
-        else
-            for (DWORD x = 0; x < d.dwWidth; x++) {
-                uint16_t p = ((const uint16_t*)src)[x];
-                uint32_t r = (p >> 11) & 31, g = (p >> 5) & 63, b = p & 31;
-                dst[x] = (r << 19 | r >> 2 << 16) | (g << 10 | g >> 4 << 8) | (b << 3 | b >> 2);
-            }
-    }
-    IDirectDrawSurface7_Unlock(s, NULL);
-    *w = d.dwWidth;
-    *h = d.dwHeight;
+/* The picture as 32-bit BGRX, top-down. */
+static uint8_t* to_bgrx(const uint8_t* px, int w, int h, int bpp) {
+    uint8_t* out = (uint8_t*)malloc((size_t)w * h * 4);
+    if (out && bpp == 32) memcpy(out, px, (size_t)w * h * 4);
+    else
+        for (int i = 0; out && i < w * h; i++) {
+            uint16_t p = ((const uint16_t*)px)[i];
+            uint32_t r = (p >> 11) & 31, g = (p >> 5) & 63, b = p & 31;
+            ((uint32_t*)out)[i] = (r << 19 | r >> 2 << 16) | (g << 10 | g >> 4 << 8) | (b << 3 | b >> 2);
+        }
     return out;
 }
 
 static void on_present(void* surface, int version) {
+    (void)surface, (void)version;
     InterlockedIncrement(&g_frames);
+}
+
+/* The window's picture after each blit (remaster.c keeps it: SexyApp blits only
+ * the rectangles that changed, so its back buffer alone can be stale). */
+void peggle_frame(const uint8_t* src, int w, int h, int bpp) {
     if (g_shot_due < 0 && !g_record[0]) return;
-    /* SexyApp blits from an IDirectDrawSurface (version 1): read it as a 7. */
-    IDirectDrawSurface7* s7 = NULL;
-    if (version == 7) IDirectDrawSurface7_AddRef(s7 = (IDirectDrawSurface7*)surface);
-    else IUnknown_QueryInterface((IUnknown*)surface, &IID_IDirectDrawSurface7, (void**)&s7);
-    if (!s7) return;
-    int w, h;
-    uint8_t* px = grab(s7, &w, &h);
-    IDirectDrawSurface7_Release(s7);
+    uint8_t* px = to_bgrx(src, w, h, bpp);
     if (!px) return;
     LONG due = g_shot_due;
     if (due >= 0) {

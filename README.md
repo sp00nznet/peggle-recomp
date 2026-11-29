@@ -88,6 +88,9 @@ Trip-ups:
 - `build.cmd` needs Visual Studio's *x86* tools: it runs `vcvarsall amd64_x86`.
 - Without `-DPCRECOMP_GEN_OPT=ON` the lifted C is compiled unoptimised: it
   builds much faster and runs at about 33 frames a second instead of 100.
+- The optimised lift relies on signed arithmetic wrapping: pcrecomp (#229) passes
+  `-fwrapv` to clang and gcc. Visual Studio's `cl` has no such switch; its /O2
+  build of the game has not been checked yet (the farm's clang-cl build has).
 
 ## Usage
 
@@ -143,7 +146,7 @@ Captured from the recompiled game on a test VM, driven with real mouse input.
 - [docs/3ds.md](docs/3ds.md): what a Nintendo 3DS port would need
 - [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), [NOTICE.md](NOTICE.md)
 
-Built on pcrecomp; the toolkit changes this game needed are pcrecomp #226 and #227.
+Built on pcrecomp; the toolkit changes this game needed are pcrecomp #226, #227 and #229.
 
 ## License
 

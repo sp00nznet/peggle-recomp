@@ -13,6 +13,7 @@
 /* host.c */
 extern volatile LONG g_frames;   /* frames presented */
 HWND peggle_window(void);        /* the game's window (class MainWindow), or NULL */
+void peggle_frame(const uint8_t* px, int w, int h, int bpp);   /* the window's picture, each frame */
 
 /* launcher.c */
 int launcher_start(void);        /* 1 once its window is up */

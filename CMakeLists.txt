@@ -39,8 +39,10 @@ add_executable(peggle
   ${PCRECOMP}/runtime/recomp32/image_loader.c
   ${PCRECOMP}/runtime/recomp32/recomp_trace.c
 )
-# The generated C at /Od (-DPCRECOMP_GEN_OPT=ON for /O2).
-pcrecomp_gen_sources(peggle)
+# The generated C at /Od (-DPCRECOMP_GEN_OPT=ON for /O2). PEGGLE_GEN_OPTIONS adds
+# options for it alone (a ;-list).
+set(PEGGLE_GEN_OPTIONS "" CACHE STRING "extra compile options for the generated C")
+pcrecomp_gen_sources(peggle OPTIONS ${PEGGLE_GEN_OPTIONS})
 target_include_directories(peggle PRIVATE
   src/runtime src/recomp/gen ${PCRECOMP}/runtime/native32 ${PCRECOMP}/runtime/recomp32)
 target_compile_definitions(peggle PRIVATE RECOMP_RETADDR=0u _CRT_SECURE_NO_WARNINGS
