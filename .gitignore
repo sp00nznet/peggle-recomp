@@ -1,0 +1,14 @@
+# Never committed: the game, anything made from it, and build output.
+/game
+/work
+/build*/
+/src/recomp/gen/
+*.exe
+*.dll
+*.pak
+*.bmp
+*.mp4
+*.log
+!/docs/screenshots/*.png
+/shots/
+__pycache__/
