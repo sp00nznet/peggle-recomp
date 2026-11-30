@@ -120,7 +120,7 @@ muted.
 |---|---|
 | Game | `Peggle.exe` from the Steam release (wrapper 2007-08-10, game 2007-07-16) |
 | Lifted to C | 18,398 functions, 0 errors (97.0% of the code catalogued) |
-| Reaches | the title, a new profile, Bjorn's introduction, Adventure 1-1 played |
+| Reaches | the title, a new profile (saved, and greeted on the next start), the main menu, Adventure, stage 1-1 played |
 | Speed | 100 frames a second (the game's cap) with the C optimised |
 | Checked with | real mouse and keyboard on a test VM (netlab), and scripted runs |
 | Not checked yet | sound by ear, the pad on a real controller, past stage 1-1 |
@@ -136,7 +136,8 @@ Captured from the recompiled game on a test VM, driven with real mouse input.
 | | |
 |---|---|
 | ![Title](docs/screenshots/title.jpg) | ![The Peggle Institute](docs/screenshots/profile.jpg) |
-| ![Bjorn's introduction](docs/screenshots/bjorn-intro.jpg) | ![Stage 1-1](docs/screenshots/stage-1-1.jpg) |
+| ![The main menu, a saved profile](docs/screenshots/main-menu.jpg) | ![Bjorn's introduction](docs/screenshots/bjorn-intro.jpg) |
+| ![Stage 1-1](docs/screenshots/stage-1-1.jpg) | ![Stage 1-1, a shot](docs/screenshots/stage-1-1-shot.jpg) |
 | ![F11: borderless fullscreen](docs/screenshots/fullscreen-f11.jpg) | ![F12: CRT scaling](docs/screenshots/scaling-crt.jpg) |
 
 ## Documentation
