@@ -5,6 +5,8 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
 ### Added
 
 - Peggle Deluxe (the Steam release) recompiled on pcrecomp's native32: `work/Peggle.exe`, the
@@ -21,7 +23,10 @@ versions follow [SemVer](https://semver.org/).
   `--stats`, `--watchdog`, `--native-trace-at`, `--args`.
 - `Setup.cmd` / `tools/setup.ps1` (finds the game in the Steam libraries, unwraps, catalogs,
   lifts, builds, makes the shortcut), `setup.sh` (Windows only for now), `launcher/launcher.json`
-  and the installer workflow (run by hand while the repo is private).
+  and the installer workflow (an installer on every push to `main`, a release file on a `v*` tag).
+- Setup checked the way the launcher runs it (`RECOMP_LAUNCHER=1`, `-Yes`, `-Game`) from a fresh
+  clone on a test VM with Visual Studio's Build Tools: 6 minutes; the MSVC /O2 build reaches the
+  title at 99 frames a second.
 - `docs/survey.md` (the binary, the DRM, the bring-up) and `docs/3ds.md` (a 3DS port's needs).
 
 - `--shot` and `--record` show the window's picture (the dirty rectangles mirrored), in `--classic` too.

@@ -38,6 +38,20 @@ You need **your own copy** of *Peggle Deluxe* from Steam (app 3480).
 - Everything is built on your machine from your copy.
 - Setup finds the game in your Steam libraries by itself.
 
+### The installer
+
+1. Download `Peggle-Recomp-Installer-windows-x64.exe` from the
+   [latest release](https://github.com/sp00nznet/peggle-recomp/releases). It isn't
+   signed: if Windows SmartScreen asks, click **More info**, **Run anyway**.
+2. It finds Peggle Deluxe in your Steam libraries (or choose its folder), then
+   **Build**. It downloads this repository and pcrecomp, installs Python, Git
+   and the Visual Studio Build Tools if they are missing, and runs the setup
+   script below with a progress bar. The first build takes 10 to 30 minutes.
+3. Click **Play**.
+
+It is [recomp-launcher](https://github.com/sp00nznet/recomp-launcher) with
+this repository's `launcher/launcher.json`; nothing of the game is in it.
+
 ### The setup script
 
 1. Download this repository (the green **Code** button, then **Download ZIP**)
@@ -90,7 +104,7 @@ Trip-ups:
   builds much faster and runs at about 33 frames a second instead of 100.
 - The optimised lift relies on signed arithmetic wrapping: pcrecomp (#229) passes
   `-fwrapv` to clang and gcc. Visual Studio's `cl` has no such switch; its /O2
-  build of the game has not been checked yet (the farm's clang-cl build has).
+  build (what setup makes) draws the title correctly at 100 frames a second.
 
 ## Usage
 
@@ -114,7 +128,7 @@ muted.
 
 ## Status
 
-**0.1.0, playable on Windows.**
+**v0.1.0, playable on Windows.**
 
 | | |
 |---|---|

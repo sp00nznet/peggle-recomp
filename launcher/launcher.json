@@ -8,7 +8,8 @@
   },
   "game": {
     "name": "Peggle Deluxe",
-    "files": ["Peggle.exe|main.pak"]
+    "files": ["Peggle.exe|main.pak"],
+    "steam": "Peggle Deluxe"
   },
   "sources": [{ "repo": "sp00nznet/pcrecomp", "ref": "main", "dir": "pcrecomp" }],
   "setup": {

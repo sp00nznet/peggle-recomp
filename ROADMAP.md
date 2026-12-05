@@ -9,8 +9,6 @@
   effects have not been listened to.
 - **The pad on a real controller.** The mapping is written (`remaster.c`) and untested on
   hardware: the test VMs have no controller.
-- **Setup from a clean folder** on a machine with Visual Studio, timed. The unwrap, catalog
-  and lift steps and the Steam search are checked; the local MSVC build at /O2 is not.
 - **The load.** About 20 s, much of it in `j2k-codec.dll` calling back into the game 180,000
   times. Native callbacks into lifted code could be cheaper, or the backgrounds decoded once.
 
